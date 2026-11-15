@@ -13,12 +13,10 @@ from gather.process import Process
 from gather.remote import Remote
 from gather.wiki import merge_wikis
 
-#: The instance-wide wiki merged into every ALL.md by default. Override with
-#: the GATHER_INSTANCE_WIKI env var; set it to an empty string to disable the
-#: default merge.
-INSTANCE_WIKI = os.environ.get(
-    "GATHER_INSTANCE_WIKI", "git@gitea.x.home.arpa:kb/gitea.git"
-)
+#: The instance-wide wiki merged into every ALL.md. There is no default: set
+#: the GATHER_INSTANCE_WIKI env var to a wiki URL to merge one, leave it unset
+#: or empty to merge none.
+INSTANCE_WIKI = os.environ.get("GATHER_INSTANCE_WIKI")
 
 
 class Manager:
@@ -79,11 +77,11 @@ def sync_wikis(layout: Layout, main: Remote, extras: Sequence[str]) -> Path:
     """Sync the project wiki, the instance wiki, and every extra wiki, then
     merge them into ALL.md.
 
-    The instance wiki (:data:`INSTANCE_WIKI`, by default the shared
-    ``kb/gitea`` wiki) is always merged unless ``GATHER_INSTANCE_WIKI`` is set
-    to an empty string. ``extras`` holds additional repo URLs whose *wikis*
-    should be merged. The merged view is written to a derived cache location,
-    never inside a wiki repo.
+    The instance wiki (:data:`INSTANCE_WIKI`) is merged when
+    ``GATHER_INSTANCE_WIKI`` is set to a wiki URL; it is skipped when the
+    variable is unset or empty. ``extras`` holds additional repo URLs whose
+    *wikis* should be merged. The merged view is written to a derived cache
+    location, never inside a wiki repo.
     """
     urls = [url for url in (INSTANCE_WIKI, *extras) if url]
     remotes: list[Remote] = []

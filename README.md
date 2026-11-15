@@ -5,9 +5,57 @@ opinionated, host-namespaced layout. It is the single entry point an agent (or a
 human) runs before doing any work on a repo.
 
 ```sh
-gather -u git@gitea.x.home.arpa:python/gather.git -s    # clone the reference
-gather -u python/gather -w git@gitea.x.home.arpa:kb/gitea.git   # sync wikis
-gather -u python/gather worktree -c feature/thing       # create a worktree
+gather -u git@github.com:Elbtalkessel/gather.git -s                                         # clone the reference
+gather -u git@github.com:Elbtalkessel/gather.git -w git@github.com:Elbtalkessel/pyshb.git   # combine wiki from multiple projects in a single ALL.md
+gather -u git@github.com:Elbtalkessel/gather.git worktree -c feature/thing                  # create a worktree
+```
+
+## Installation
+
+Requires Python 3.14+ and `git` on `PATH`. Two entry points are installed
+together: the `gather` CLI and the `gather-mcp` stdio MCP server (`gather-mcp`
+also needs the `mcp` extra).
+
+### NixOS / Nix
+
+```sh
+nix run "git+ssh://git@github.com:Elbtalkessel/gather.git" -- -u <owner>/<repo> -s
+nix profile install "git+ssh://git@github.com:Elbtalkessel/gather.git"            # CLI
+nix run "git+ssh://git@github.com:Elbtalkessel/gather.git#gather-mcp"             # MCP server
+nix profile install "git+ssh://git@github.com:Elbtalkessel/gather.git#gather-mcp" # MCP server
+```
+
+Inside a checkout use `.` instead of the URL: `nix run .`, `nix profile install .`,
+`nix run .#gather-mcp`, `nix profile install .#gather-mcp`.
+
+### Regular users
+
+```sh
+uv tool install --from "git+ssh://git@github.com:Elbtalkessel/gather.git" gather
+# or
+pipx install "git+ssh://git@github.com:Elbtalkessel/gather.git"
+```
+
+### Agents (MCP server)
+
+```sh
+uv tool install "gather[mcp] @ git+ssh://git@github.com:Elbtalkessel/gather.git"
+# or
+pipx install "gather[mcp] @ git+ssh://git@github.com:Elbtalkessel/gather.git"
+```
+
+Register `gather-mcp` as a stdio MCP server. opencode:
+
+```json
+{
+  "mcp": {
+    "gather": {
+      "type": "local",
+      "command": ["gather-mcp"],
+      "enabled": true
+    }
+  }
+}
 ```
 
 ## Why
@@ -32,20 +80,20 @@ Under `$XDG_PROJECTS_DIR` (default `~/Projects`), paths are namespaced by host:
 
 ```
 ~/Projects/
-  gitea.x.home.arpa/
+  github.com/
     python/
       gather              # reference clone
       gather.wiki         # wiki (first-class sibling)
   worktrees/
-    gitea.x.home.arpa/
+    github.com/
       python/
         gather/
           feature/x       # worktrees
   .gather/                # derived artifacts (merged ALL.md)
 ```
 
-The full remote address is the path: `git@gitea.x.home.arpa:python/gather.git`
-lives at `gitea.x.home.arpa/python/gather`.
+The full remote address is the path: `git@github.com:Elbtalkessel/gather.git`
+lives at `github.com/Elbtalkessel/gather`.
 
 ## Commands
 
@@ -60,10 +108,10 @@ lives at `gitea.x.home.arpa/python/gather`.
   scope, enforcing the same clean-and-on-default invariant.
 - `--force` — with `--setup`/`--sync`, discard uncommitted changes in a dirty
   reference clone instead of refusing.
-- `-w, --wiki [extra-url ...]` — sync the project wiki, the instance wiki
-  (default `kb/gitea`, override with `GATHER_INSTANCE_WIKI`), and any extra
-  wikis, then merge every page into one `ALL.md` for drift-finding. Each page
-  is prefixed with `----` and a `source:` line.
+- `-w, --wiki [extra-url ...]` — sync the project wiki, the instance wiki (set
+  `GATHER_INSTANCE_WIKI` to a wiki URL to merge one; none is merged by
+  default), and any extra wikis, then merge every page into one `ALL.md` for
+  drift-finding. Each page is prefixed with `----` and a `source:` line.
 - `-i, --info` — print the resolved paths and remotes.
 - `worktree -c <branch>` — create a worktree. It fetches first, tracks
   `origin/<branch>` when that remote branch exists (a PR branch, say), and syncs

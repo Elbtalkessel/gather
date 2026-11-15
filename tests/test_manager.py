@@ -13,6 +13,7 @@ from gather.remote import Remote
 
 MAIN = Remote.parse("git@gitea.x.home.arpa:python/gather.git")
 MAIN_WIKI = "git@gitea.x.home.arpa:python/gather.wiki.git"
+INSTANCE_REPO = "git@gitea.x.home.arpa:kb/gitea.git"
 INSTANCE_WIKI = "git@gitea.x.home.arpa:kb/gitea.wiki.git"
 
 
@@ -37,9 +38,21 @@ def merged_wikis(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Remote, Path]]:
     return captured
 
 
-def test_sync_wikis_includes_instance_wiki_by_default(
+def test_sync_wikis_no_instance_wiki_by_default(
     tmp_path: Path, merged_wikis: list[tuple[Remote, Path]]
 ) -> None:
+    sync_wikis(Layout(tmp_path), MAIN, [])
+
+    assert [remote.origin for remote, _ in merged_wikis] == [MAIN_WIKI]
+
+
+def test_sync_wikis_merges_instance_wiki_when_configured(
+    tmp_path: Path,
+    merged_wikis: list[tuple[Remote, Path]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(manager_module, "INSTANCE_WIKI", INSTANCE_REPO)
+
     sync_wikis(Layout(tmp_path), MAIN, [])
 
     assert [remote.origin for remote, _ in merged_wikis] == [
@@ -49,9 +62,13 @@ def test_sync_wikis_includes_instance_wiki_by_default(
 
 
 def test_sync_wikis_dedupes_instance_wiki_when_repeated(
-    tmp_path: Path, merged_wikis: list[tuple[Remote, Path]]
+    tmp_path: Path,
+    merged_wikis: list[tuple[Remote, Path]],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    sync_wikis(Layout(tmp_path), MAIN, [manager_module.INSTANCE_WIKI])
+    monkeypatch.setattr(manager_module, "INSTANCE_WIKI", INSTANCE_REPO)
+
+    sync_wikis(Layout(tmp_path), MAIN, [INSTANCE_REPO])
 
     assert [remote.origin for remote, _ in merged_wikis] == [
         MAIN_WIKI,
@@ -59,7 +76,7 @@ def test_sync_wikis_dedupes_instance_wiki_when_repeated(
     ]
 
 
-def test_sync_wikis_empty_instance_wiki_disables_default(
+def test_sync_wikis_empty_instance_wiki_is_skipped(
     tmp_path: Path,
     merged_wikis: list[tuple[Remote, Path]],
     monkeypatch: pytest.MonkeyPatch,
