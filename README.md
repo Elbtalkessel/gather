@@ -19,29 +19,86 @@ also needs the `mcp` extra).
 ### NixOS / Nix
 
 ```sh
-nix run "git+ssh://git@github.com:Elbtalkessel/gather.git" -- -u <owner>/<repo> -s
-nix profile install "git+ssh://git@github.com:Elbtalkessel/gather.git"            # CLI
-nix run "git+ssh://git@github.com:Elbtalkessel/gather.git#gather-mcp"             # MCP server
-nix profile install "git+ssh://git@github.com:Elbtalkessel/gather.git#gather-mcp" # MCP server
+nix run 'github:Elbtalkessel/gather' -- -u <owner>/<repo> -s      # Sync a repo
+nix profile install 'github:Elbtalkessel/gather'                  # CLI
+nix run 'github:Elbtalkessel/gather#gather-mcp'                   # MCP server
+nix profile install 'github:Elbtalkessel/gather#gather-mcp'       # MCP server
 ```
 
 Inside a checkout use `.` instead of the URL: `nix run .`, `nix profile install .`,
 `nix run .#gather-mcp`, `nix profile install .#gather-mcp`.
 
+Using flakes
+
+```nix
+# flake.nix
+{
+  description = "System configuration";
+  inputs = {
+    nixpkgs = {
+      url = "github:nixos/nixpkgs/nixos-unstable";
+    };
+    home-manager = {
+      url = "github:nix-community/home-manager/master";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    gather = {
+      url = "git+https://github.com/Elbtalkessel/gather.git?ref=main";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+  outputs =
+    {
+      nixpkgs,
+      home-manager,
+      ...
+    }@inputs:
+    {
+      # ...
+    };
+}
+```
+
+Example installing mcp plus cli tool.
+
+```nix
+# opencode.nix
+{ gather, ... }:
+{
+  programs.opencode = {
+    enable = true;
+    settings = {
+      mcp = {
+        gather = {
+          type = "local";
+          command = [
+            "${gather.packages.${pkgs.stdenv.hostPlatform.system}.gather-mcp}/bin/gather-mcp"
+          ];
+          environment = {
+            # Optional url to a repository to include to ALL.md
+            GATHER_INSTANCE_WIKI = "git@gitea.x.home.arpa:kb/gitea.git";
+          };
+          enabled = true;
+        };
+      };
+    };
+  };
+  home = {
+    packages = [
+      gather.packages.${pkgs.stdenv.hostPlatform.system}.default
+    ];
+  };
+}
+```
+
 ### Regular users
 
 ```sh
-uv tool install --from "git+ssh://git@github.com:Elbtalkessel/gather.git" gather
+# install both gather and gather-mcp
+uv tool install --from "git+https://github.com/Elbtalkessel/gather.git" gather
+uv tool uninstall gather
 # or
 pipx install "git+ssh://git@github.com:Elbtalkessel/gather.git"
-```
-
-### Agents (MCP server)
-
-```sh
-uv tool install "gather[mcp] @ git+ssh://git@github.com:Elbtalkessel/gather.git"
-# or
-pipx install "gather[mcp] @ git+ssh://git@github.com:Elbtalkessel/gather.git"
 ```
 
 Register `gather-mcp` as a stdio MCP server. opencode:
