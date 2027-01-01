@@ -18,6 +18,36 @@ def test_parse_ssh() -> None:
     assert remote.proto == "ssh"
 
 
+def test_parse_scp_ssh_without_user() -> None:
+    remote = Remote.parse("gitea.x.home.arpa:nix/nixos.git")
+    assert remote.host == "gitea.x.home.arpa"
+    assert remote.owner == "nix"
+    assert remote.repo == "nixos"
+    assert remote.proto == "ssh"
+    assert remote.origin == "git@gitea.x.home.arpa:nix/nixos.git"
+
+
+def test_parse_ssh_url_scheme() -> None:
+    remote = Remote.parse("ssh://git@gitea.x.home.arpa/python/gather.git")
+    assert remote.host == "gitea.x.home.arpa"
+    assert remote.owner == "python"
+    assert remote.repo == "gather"
+    assert remote.proto == "ssh"
+
+
+def test_parse_ssh_url_scheme_without_user() -> None:
+    remote = Remote.parse("ssh://gitea.x.home.arpa/python/gather.git")
+    assert remote.host == "gitea.x.home.arpa"
+    assert remote.owner == "python"
+    assert remote.repo == "gather"
+    assert remote.proto == "ssh"
+
+
+def test_is_url_detects_ssh_scp_form() -> None:
+    assert Remote.is_url("gitea.x.home.arpa:nix/nixos.git")
+    assert not Remote.is_url("gitea.x.home.arpa/python/gather")
+
+
 def test_parse_https() -> None:
     remote = Remote.parse("https://gitea.x.home.arpa/python/gather.git")
     assert remote.host == "gitea.x.home.arpa"

@@ -7,6 +7,7 @@ import socket
 from collections.abc import Sequence
 from pathlib import Path
 
+from gather.errors import NoSuchRepoError
 from gather.git import Git, ensure_clean
 from gather.layout import Layout
 from gather.process import Process
@@ -82,6 +83,9 @@ def sync_wikis(layout: Layout, main: Remote, extras: Sequence[str]) -> Path:
     variable is unset or empty. ``extras`` holds additional repo URLs whose
     *wikis* should be merged. The merged view is written to a derived cache
     location, never inside a wiki repo.
+
+    A repo with no wiki on the remote is treated as an empty wiki and skipped,
+    so it contributes no pages instead of failing the merge.
     """
     urls = [url for url in (INSTANCE_WIKI, *extras) if url]
     remotes: list[Remote] = []
@@ -95,7 +99,10 @@ def sync_wikis(layout: Layout, main: Remote, extras: Sequence[str]) -> Path:
     for remote in remotes:
         wiki_remote = remote.wiki
         wiki_path = layout.repo(wiki_remote)
-        Git(wiki_remote).sync(wiki_path)
+        try:
+            Git(wiki_remote).sync(wiki_path)
+        except NoSuchRepoError:
+            continue  # a repo with no wiki is an empty wiki
         wikis.append((wiki_remote, wiki_path))
 
     output = layout.cache(main) / "ALL.md"

@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from gather.errors import DirtyReferenceError, ForbiddenError, NoRemoteError
+from gather.errors import (
+    DirtyReferenceError,
+    ForbiddenError,
+    NoRemoteError,
+    NoSuchRepoError,
+)
 from gather.process import Process, ProcessError
 from gather.remote import Remote
 
@@ -16,6 +21,11 @@ _FORBIDDEN_MARKERS = (
     "could not read username",
 )
 
+_MISSING_MARKERS = (
+    "not found",
+    "does not appear to be a git repository",
+)
+
 
 def has_origin(path: Path) -> bool:
     """Return whether the checkout declares an ``origin`` remote."""
@@ -25,6 +35,11 @@ def has_origin(path: Path) -> bool:
 def _is_forbidden(stderr: str) -> bool:
     lowered = stderr.lower()
     return any(marker in lowered for marker in _FORBIDDEN_MARKERS)
+
+
+def _is_missing(stderr: str) -> bool:
+    lowered = stderr.lower()
+    return any(marker in lowered for marker in _MISSING_MARKERS)
 
 
 def sync_existing(path: Path) -> None:
@@ -132,7 +147,11 @@ class Git:
         self.remote = remote
 
     def clone(self, path: Path) -> None:
-        Process("git", "clone", self.remote.origin, str(path), timeout=60.0).checked()
+        result = Process("git", "clone", self.remote.origin, str(path), timeout=60.0).run()
+        if not result.ok:
+            if _is_missing(result.err):
+                raise NoSuchRepoError(f"{self.remote.origin} does not exist")
+            raise ProcessError(result)
 
     def sync(self, path: Path) -> None:
         """Clone if absent, else fetch and fast-forward."""

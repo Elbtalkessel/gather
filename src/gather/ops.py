@@ -17,7 +17,7 @@ from gather.remote import Remote
 
 
 def _is_url(value: str) -> bool:
-    return value.startswith(("git@", "https://", "http://"))
+    return Remote.is_url(value)
 
 
 def _scope(url: str | None) -> tuple[str, ...]:

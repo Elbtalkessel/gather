@@ -41,11 +41,21 @@ class Remote:
     @classmethod
     def parse(cls, url: str) -> Remote:
         url = url.strip()
-        if url.startswith("git@"):
-            return cls._parse_ssh(url)
+        if url.startswith("ssh://"):
+            return cls._parse_ssh_url(url)
         if url.startswith(("https://", "http://")):
             return cls._parse_https(url)
+        if cls.is_url(url):
+            return cls._parse_scp(url)
         return cls._parse_path(url)
+
+    @classmethod
+    def is_url(cls, value: str) -> bool:
+        """Return whether ``value`` names a full remote url, not a bare path."""
+        value = value.strip()
+        if value.startswith(("ssh://", "https://", "http://")):
+            return True
+        return ":" in value.split("/", 1)[0]
 
     @staticmethod
     def _parse_path(value: str) -> Remote:
@@ -65,14 +75,25 @@ class Remote:
         return cls.parse(origin)
 
     @staticmethod
-    def _parse_ssh(url: str) -> Remote:
-        rest = url.removeprefix("git@")
-        host, sep, rest = rest.partition(":")
+    def _parse_scp(url: str) -> Remote:
+        """Parse a scp-like ssh url: ``[user@]host:owner/repo[.git]``."""
+        host_part, sep, path = url.partition(":")
         if not sep:
             raise GatherError(f"invalid ssh url, missing ':': {url!r}")
-        owner, _, repo = rest.rstrip("/").partition("/")
+        host = host_part.rsplit("@", 1)[-1]
+        owner, _, repo = path.rstrip("/").partition("/")
         if not owner or not repo:
             raise GatherError(f"invalid ssh url: {url!r}")
+        return Remote(host, owner, repo.removesuffix(".git"), "ssh")
+
+    @staticmethod
+    def _parse_ssh_url(url: str) -> Remote:
+        parsed = urllib.parse.urlparse(url)
+        host = parsed.hostname
+        parts = parsed.path.strip("/").split("/")
+        if host is None or len(parts) != 2 or not all(parts):
+            raise GatherError(f"invalid ssh url: {url!r}")
+        owner, repo = parts
         return Remote(host, owner, repo.removesuffix(".git"), "ssh")
 
     @staticmethod

@@ -45,6 +45,14 @@ def test_resolve_remote_accepts_full_url(tmp_path: Path) -> None:
     assert remote.proto == "ssh"
 
 
+def test_resolve_remote_accepts_scp_url_without_user(tmp_path: Path) -> None:
+    remote = ops.resolve_remote(tmp_path, "gitea.x.home.arpa:nix/nixos.git")
+    assert remote.host == "gitea.x.home.arpa"
+    assert remote.owner == "nix"
+    assert remote.repo == "nixos"
+    assert remote.proto == "ssh"
+
+
 def _repo(root: Path, name: str = "repo") -> Path:
     path = root / "gitea.x.home.arpa" / "python" / name
     (path / ".git").mkdir(parents=True)

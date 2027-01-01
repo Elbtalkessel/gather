@@ -11,6 +11,10 @@ class NoRemoteError(GatherError):
     """The checkout has no ``origin`` remote."""
 
 
+class NoSuchRepoError(GatherError):
+    """The remote repository does not exist (e.g. a wiki never created)."""
+
+
 class ForbiddenError(GatherError):
     """The checkout's remote rejected the fetch (missing or invalid access)."""
 

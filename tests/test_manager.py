@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from gather import manager as manager_module
+from gather.errors import NoSuchRepoError
 from gather.layout import Layout
 from gather.manager import Manager, sync_wikis
 from gather.remote import Remote
@@ -86,6 +87,34 @@ def test_sync_wikis_empty_instance_wiki_is_skipped(
     sync_wikis(Layout(tmp_path), MAIN, [])
 
     assert [remote.origin for remote, _ in merged_wikis] == [MAIN_WIKI]
+
+
+def test_sync_wikis_skips_missing_wiki(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(manager_module, "INSTANCE_WIKI", INSTANCE_REPO)
+
+    captured: list[tuple[Remote, Path]] = []
+
+    class GitStub:
+        def __init__(self, remote: Remote) -> None:
+            self.remote = remote
+
+        def sync(self, path: Path) -> None:
+            if self.remote.repo == "gather.wiki":
+                raise NoSuchRepoError("missing")
+
+    monkeypatch.setattr(manager_module, "Git", GitStub)
+    monkeypatch.setattr(
+        manager_module,
+        "merge_wikis",
+        lambda wikis, output: captured.extend(wikis),
+    )
+
+    output = sync_wikis(Layout(tmp_path), MAIN, [])
+
+    assert [remote.origin for remote, _ in captured] == [INSTANCE_WIKI]
+    assert output == Layout(tmp_path).cache(MAIN) / "ALL.md"
 
 
 class FakeGit:

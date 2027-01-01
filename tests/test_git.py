@@ -8,7 +8,12 @@ from typing import ClassVar
 import pytest
 
 from gather import git as git_module
-from gather.errors import DirtyReferenceError, ForbiddenError, NoRemoteError
+from gather.errors import (
+    DirtyReferenceError,
+    ForbiddenError,
+    NoRemoteError,
+    NoSuchRepoError,
+)
 from gather.git import (
     Git,
     current_branch,
@@ -141,6 +146,24 @@ def test_sync_existing_propagates_other_fetch_failures(
     ]
     with pytest.raises(ProcessError):
         sync_existing(repo)
+
+
+def test_clone_raises_no_such_repo_when_remote_missing(
+    tmp_path: Path, stub_scripted: None
+) -> None:
+    ScriptedProcess.script = [
+        (128, "", "fatal: repository 'https://x/owner/repo.wiki.git/' not found"),
+    ]
+    with pytest.raises(NoSuchRepoError):
+        Git(REMOTE).clone(tmp_path / "repo")
+
+
+def test_clone_propagates_other_failures(
+    tmp_path: Path, stub_scripted: None
+) -> None:
+    ScriptedProcess.script = [(1, "", "some unrelated clone error")]
+    with pytest.raises(ProcessError):
+        Git(REMOTE).clone(tmp_path / "repo")
 
 
 def test_sync_existing_skips_empty_checkout(
